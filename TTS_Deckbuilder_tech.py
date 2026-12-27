@@ -159,10 +159,24 @@ def resolve_artwork(image_value, cache_dir, base_dir, session):
         print(f"Warning: unsupported image source: {source}")
         return ""
     path = Path(source).expanduser()
+
     if not path.is_absolute():
-        path = base_dir / path
+        # Check ImageAssets first, then the repository root
+        candidates = [
+            cache_dir / path,
+            base_dir / path,
+        ]
+
+        for candidate in candidates:
+            if valid_image(candidate):
+                return str(candidate)
+
+        # Use ImageAssets as the default location for error messages
+        path = cache_dir / path
+
     if valid_image(path):
         return str(path)
+
     print(f"Warning: local image missing or invalid: {path}")
     return ""
 
@@ -255,9 +269,12 @@ def generate(cards, output, image_dir):
     if missing:
         raise ValueError(f"Missing CSV columns: {', '.join(sorted(missing))}")
     output.mkdir(parents=True, exist_ok=True)
+    
+    cards_dir = output / "cards"
+    cards_dir.mkdir(parents=True, exist_ok=True)
     generated = []
     for i, row in cards.iterrows():
-        filename = output / f"card_{i:03}.png"
+        filename = cards_dir / f"card_{i:03}.png"
 
         try:
             print(f"Generating card {i}: {row['Tech Name']}")
